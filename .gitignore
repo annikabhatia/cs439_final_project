@@ -1,3 +1,11 @@
-data/
+# Raw data (large; download separately)
+data/*
+# ...but keep the smaller cleaned outputs
+!data/clean/
+data/clean/*
+!data/clean/listings_clean.csv
+!data/clean/neighbourhoods_clean.geojson
+# reviews_clean.csv (~314 MB) exceeds GitHub's 100 MB limit; regenerate with clean_data.py
+
 __pycache__/
 *.db
