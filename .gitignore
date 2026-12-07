@@ -9,3 +9,4 @@ data/clean/*
 
 __pycache__/
 *.db
+.claude/settings.local.json
