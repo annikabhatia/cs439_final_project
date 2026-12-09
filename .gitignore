@@ -7,6 +7,13 @@ data/clean/*
 !data/clean/neighbourhoods_clean.geojson
 !data/clean/zori_clean.csv
 !data/clean/listings_model.csv
+!data/clean/zillow_rent_monthly.csv
+!data/clean/zillow_rent_annual.csv
+!data/clean/census_acs_zcta.csv
+!data/clean/nyc_zcta.geojson
+!data/clean/airbnb_zip_snapshots.csv
+!data/clean/airbnb_zip_reviews_year.csv
+!data/clean/airbnb_listing_zip.csv
 # reviews_clean.csv (~314 MB) exceeds GitHub's 100 MB limit; regenerate with clean_data.py
 
 __pycache__/
