@@ -6,8 +6,10 @@ data/clean/*
 !data/clean/listings_clean.csv
 !data/clean/neighbourhoods_clean.geojson
 !data/clean/zori_clean.csv
+!data/clean/listings_model.csv
 # reviews_clean.csv (~314 MB) exceeds GitHub's 100 MB limit; regenerate with clean_data.py
 
 __pycache__/
+.mplconfig/
 *.db
 .claude/settings.local.json
