@@ -9,7 +9,7 @@ Builds the analysis panel for the rent analysis.
    + Local Law 18 timing. Covers every month Zillow has; rent_analysis.py
    applies the 2022-onward filter.
 
-Inputs (run clean_zillow.py, get_census.py, spatial_join.py first):
+Step 3.2. Inputs (made by steps 2.2, 1.2 and 3.1):
     data/clean/zillow_rent_monthly.csv
     data/clean/census_acs_zcta.csv
     data/clean/airbnb_zip_snapshots.csv
@@ -19,15 +19,17 @@ Writes to data/clean/:
     rent_panel.csv            zip x month panel
 
 Usage:
-    python build_panel.py
+    python 03_feature_engineering/02_build_panel.py
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-CLEAN = Path(__file__).parent / "data" / "clean"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, require  # noqa: E402
 
 # NYC Local Law 18 enforcement began 5 Sept 2023. Zillow dates are month-end,
 # so the first treated month is Sept 2023.
@@ -140,6 +142,8 @@ def rent_panel(conc: pd.DataFrame, acs: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    require(*(CLEAN / f for f in ("zillow_rent_monthly.csv", "census_acs_zcta.csv",
+                                  "airbnb_zip_snapshots.csv")))
     acs = read("census_acs_zcta.csv")
     conc = concentration(acs)
     conc.to_csv(CLEAN / "airbnb_concentration.csv", index=False)

@@ -1,5 +1,5 @@
 """
-Downloads NYC ZIP code boundaries and Census ACS data by ZIP code.
+Step 1.2: downloads NYC ZIP code boundaries and Census ACS data by ZIP code.
 
 1. ZIP boundaries: Census 2020 ZCTA (ZIP Code Tabulation Area) cartographic
    boundary file. ZCTAs are the Census's polygon version of ZIP codes. A ZCTA
@@ -14,14 +14,15 @@ Writes to data/clean/:
     nyc_zcta.geojson     NYC ZCTA polygons (WGS84) with borough
     census_acs_zcta.csv  ACS panel: zip, acs_year, demographic/housing variables
 
-Raw downloads are cached in data/census_raw/ (gitignored).
+Raw downloads are cached in data/raw/census/ (gitignored).
 
 Usage:
-    python get_census.py
+    python 01_data_collection/02_get_census.py
 """
 
 import json
 import os
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,9 +32,11 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
-OUT_DIR = DATA_DIR / "clean"
-RAW_DIR = DATA_DIR / "census_raw"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW  # noqa: E402
+
+OUT_DIR = CLEAN
+RAW_DIR = RAW / "census"
 
 ZCTA_URL = "https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_zcta520_500k.zip"
 ZCTA_ZIP = RAW_DIR / "cb_2020_us_zcta520_500k.zip"

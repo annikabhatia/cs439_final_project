@@ -1,6 +1,6 @@
 """
-Cleaning and reshaping for the Zillow Observed Rent Index (ZORI), ZIP level:
-    data/Zip_zori_uc_sfrcondomfr_sm_month.csv
+Step 2.2: cleaning and reshaping for the Zillow Observed Rent Index (ZORI), ZIP level:
+    data/raw/Zip_zori_uc_sfrcondomfr_sm_month.csv
 
 Keeps NYC ZIP codes only (the five borough counties) and reshapes the
 one-column-per-month layout into a long panel.
@@ -11,17 +11,20 @@ Writes to data/clean/:
                              Census ACS data)
 
 Usage:
-    python clean_zillow.py
+    python 02_data_cleaning/02_clean_zillow.py
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
-OUT_DIR = DATA_DIR / "clean"
-ZILLOW_IN = DATA_DIR / "Zip_zori_uc_sfrcondomfr_sm_month.csv"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW, require  # noqa: E402
+
+OUT_DIR = CLEAN
+ZILLOW_IN = RAW / "Zip_zori_uc_sfrcondomfr_sm_month.csv"
 
 ID_COLS = ["RegionID", "SizeRank", "RegionName", "RegionType", "StateName",
            "State", "City", "Metro", "CountyName"]
@@ -110,6 +113,7 @@ def to_annual(long: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    require(ZILLOW_IN)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     z = load_nyc_wide()

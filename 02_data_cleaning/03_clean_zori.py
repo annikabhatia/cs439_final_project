@@ -1,30 +1,36 @@
 """
-Data cleaning for the Zillow Observed Rent Index (ZIP, smoothed, all homes
+Step 2.3 (optional; nothing downstream uses its output): data cleaning for
+the Zillow Observed Rent Index (ZIP, smoothed, all homes
 plus multifamily):
 
     https://files.zillowstatic.com/research/public_csvs/zori/Zip_zori_uc_sfrcondomfr_sm_month.csv
 
-Downloads the raw wide file to data/zori_zip.csv if it is not already there,
+Downloads the raw wide file to data/raw/ if step 1.1 has not already,
 keeps the five NYC boroughs, and writes a tidy monthly panel to
 data/clean/zori_clean.csv.
 
 Usage:
-    python clean_zori.py
+    python 02_data_cleaning/03_clean_zori.py
 """
 
+import sys
 from pathlib import Path
 from urllib.request import urlretrieve
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
-OUT_DIR = DATA_DIR / "clean"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW  # noqa: E402
+
+DATA_DIR = RAW
+OUT_DIR = CLEAN
 
 ZORI_URL = (
     "https://files.zillowstatic.com/research/public_csvs/zori/"
     "Zip_zori_uc_sfrcondomfr_sm_month.csv"
 )
-ZORI_IN = DATA_DIR / "zori_zip.csv"
+# same file 01_data_collection/01_download_raw_data.py downloads
+ZORI_IN = DATA_DIR / "Zip_zori_uc_sfrcondomfr_sm_month.csv"
 
 #county names are not unique across states, so the state filter is required
 NYC_COUNTIES = {
