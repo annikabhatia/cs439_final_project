@@ -44,6 +44,8 @@ folders and the files inside them are numbered in the order they run:
 04_eda/                    exploratory figures
     01_concentration_maps.py
     02_borough_rent_trends.py
+    03_concentration_vs_rent_change.py
+    04_summary_stats.py
 05_modeling/               the rent models and the price models
     01_rent_analysis.py
     02_model_prices.py
@@ -110,7 +112,7 @@ python run_pipeline.py --from 6     # start at step 6 (earlier outputs must alre
 python run_pipeline.py --to 10      # stop after step 10
 ```
 
-Step 13 (the database) is skipped unless `PGPASSWORD` is set (see section 6).
+Step 15 (the database) is skipped unless `PGPASSWORD` is set (see section 6).
 
 **Option B: one script at a time, in this order**
 
@@ -125,12 +127,14 @@ python 03_feature_engineering/02_build_panel.py        # 7
 python 03_feature_engineering/03_prepare_listings.py   # 8
 python 04_eda/01_concentration_maps.py                 # 9
 python 04_eda/02_borough_rent_trends.py                # 10
-python 05_modeling/01_rent_analysis.py                 # 11
-python 05_modeling/02_model_prices.py                  # 12
-python 06_database/01_build_database.py                # 13  (PostgreSQL + PGPASSWORD)
+python 04_eda/03_concentration_vs_rent_change.py       # 11
+python 04_eda/04_summary_stats.py                      # 12
+python 05_modeling/01_rent_analysis.py                 # 13
+python 05_modeling/02_model_prices.py                  # 14
+python 06_database/01_build_database.py                # 15  (PostgreSQL + PGPASSWORD)
 ```
 
-The pricing half (steps 8 and 12) depends only on step 3, so it can run any time after it.
+The pricing half (steps 8 and 14) depends only on step 3, so it can run any time after it.
 
 ### What each step does and produces
 
@@ -148,20 +152,22 @@ Outputs go to `data/clean/` unless another folder is shown.
 | 8 | `03_feature_engineering/03_prepare_listings.py` | Builds the listing table for price prediction: stay type, amenity flags, review sentiment (VADER). | `listings_model.csv` |
 | 9 | `04_eda/01_concentration_maps.py` | Maps Airbnb concentration by ZIP before and after Local Law 18. | `figures/airbnb_concentration_maps.png` |
 | 10 | `04_eda/02_borough_rent_trends.py` | Rent trends by borough: median ZIP rent since 2019, and % change since Aug 2023 (the month before Local Law 18). Each line uses a fixed set of ZIPs so new Zillow ZIPs don't cause jumps. | `figures/borough_rent_trends.png`, `results/borough_rent_trends.csv` |
-| 11 | `05_modeling/01_rent_analysis.py` | Runs the rent models (see section 5) and draws the event-study figure. | `results/rent_regressions.txt` (readable), `results/rent_regressions.csv`, `results/event_study.csv`, `figures/event_study_rent.png` |
-| 12 | `05_modeling/02_model_prices.py` | Price models (baseline, ridge, random forest, XGBoost) with grouped cross-validation, plus SHAP explanations. | `figures/price_metrics.csv`, `figures/pred_vs_actual.png`, `figures/shap_summary*.png`, `figures/price_by_borough_room.png`, `figures/nlp_comparison.png` |
-| 13 | `06_database/01_build_database.py` | Loads everything into PostgreSQL: 10 tables with primary keys, foreign keys and indexes. | PostgreSQL database `cs439` |
+| 11 | `04_eda/03_concentration_vs_rent_change.py` | Scatter of each ZIP's 2019 Airbnb concentration against its rent change since Aug 2023, with an OLS line and 95% confidence band. A raw association with no controls. | `figures/concentration_vs_rent_change.png`, `results/concentration_vs_rent_change.csv` |
+| 12 | `04_eda/04_summary_stats.py` | Summary-statistics table by borough (mean and SD across ZIPs): rent, rent change since Aug 2023, Airbnb concentration in 2019 and 2026, and the Census controls. | `results/summary_stats_by_borough.md` (paste into the report), `results/summary_stats_by_borough.csv` |
+| 13 | `05_modeling/01_rent_analysis.py` | Runs the rent models (see section 5) and draws the event-study figure. | `results/rent_regressions.txt` (readable), `results/rent_regressions.csv`, `results/event_study.csv`, `figures/event_study_rent.png` |
+| 14 | `05_modeling/02_model_prices.py` | Price models (baseline, ridge, random forest, XGBoost) with grouped cross-validation, plus SHAP explanations. | `figures/price_metrics.csv`, `figures/pred_vs_actual.png`, `figures/shap_summary*.png`, `figures/price_by_borough_room.png`, `figures/nlp_comparison.png` |
+| 15 | `06_database/01_build_database.py` | Loads everything into PostgreSQL: 10 tables with primary keys, foreign keys and indexes. | PostgreSQL database `cs439` |
 
 ### Shortcut: skip the slow or credentialed steps
 
 These cleaned files are committed to the repo, so you can start partway through:
 
-- `listings_clean.csv`, `neighbourhoods_clean.geojson`, `listings_model.csv`: run step 12 directly.
-- `zillow_rent_*.csv`, `census_acs_zcta.csv`, `nyc_zcta.geojson`, `airbnb_*.csv`, `rent_panel.csv`: run steps 9–11 (`python run_pipeline.py --from 9 --to 11`) with no raw data and no Census key.
+- `listings_clean.csv`, `neighbourhoods_clean.geojson`, `listings_model.csv`: run step 14 directly.
+- `zillow_rent_*.csv`, `census_acs_zcta.csv`, `nyc_zcta.geojson`, `airbnb_*.csv`, `rent_panel.csv`: run steps 9–13 (`python run_pipeline.py --from 9 --to 13`) with no raw data and no Census key.
 
-`reviews_clean.csv` (about 300 MB) is too large for GitHub; regenerate it with step 3. The database (step 13) needs it.
+`reviews_clean.csv` (about 300 MB) is too large for GitHub; regenerate it with step 3. The database (step 15) needs it.
 
-## 5. The rent analysis (step 11)
+## 5. The rent analysis (step 13)
 
 Sample: Zillow ZIP × month panel, **January 2022 onward**, ZIPs observed both before and
 after the law (113 ZIPs). Outcome: log rent. Every model has **ZIP and month fixed
@@ -181,7 +187,7 @@ across specifications. **However, the pre-trend check and the placebo both fail*
 high-Airbnb ZIPs were already falling behind from mid-2022. Read this as an association,
 not the causal effect of the law. Full numbers: `results/rent_regressions.txt`.
 
-## 6. The database (step 13)
+## 6. The database (step 15)
 
 Plain PostgreSQL. Spatial joins are done in Python (step 6); the database stores the
 results. ZIP and neighbourhood outlines are stored as GeoJSON in `JSONB` columns.
