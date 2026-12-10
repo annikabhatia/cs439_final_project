@@ -27,13 +27,13 @@ lives in this file:
     PGHOST (default localhost), PGPORT (5432), PGUSER (postgres),
     PGPASSWORD, PGDATABASE (default cs439; created if missing)
 
-Prerequisites: a running PostgreSQL server, and the cleaned files from
-clean_data.py, clean_zillow.py, get_census.py, spatial_join.py, build_panel.py.
+Step 6.1. Prerequisites: a running PostgreSQL server, and the outputs of
+steps 1.2 through 3.2 (data/clean/) plus data/raw/AB_NYC_2019.csv.
 
 Usage:
-    python building_database.py            build (drops and recreates tables)
-    python building_database.py --dry-run  run every data step, print the SQL,
-                                           don't connect to a database
+    python 06_database/01_build_database.py            build (drops and recreates tables)
+    python 06_database/01_build_database.py --dry-run  run every data step, print
+                                                       the SQL, don't connect to a database
 """
 
 import argparse
@@ -47,8 +47,8 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import mapping
 
-DATA = Path(__file__).parent / "data"
-CLEAN = DATA / "clean"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW, require  # noqa: E402
 
 CHUNK_ROWS = 100_000
 
@@ -294,7 +294,7 @@ def src_listings():
 
 
 def src_listings_2019():
-    l = pd.read_csv(DATA / "AB_NYC_2019.csv").drop_duplicates("id")
+    l = pd.read_csv(RAW / "AB_NYC_2019.csv").drop_duplicates("id")
     l = l.rename(columns={"neighbourhood_group": "borough"})
     l.loc[l["price"] <= 0, "price"] = pd.NA
     l["zip"] = l["id"].map(zip_map(2019))
@@ -432,11 +432,26 @@ def check(conn) -> None:
           f"ZIP borough matches Airbnb borough: {row[2]:,}")
 
 
+DB_INPUTS = [
+    "nyc_zcta.geojson",
+    "neighbourhoods_clean.geojson",
+    "listings_clean.csv",
+    "reviews_clean.csv",
+    "airbnb_listing_zip.csv",
+    "airbnb_zip_snapshots.csv",
+    "airbnb_concentration.csv",
+    "zillow_rent_monthly.csv",
+    "census_acs_zcta.csv",
+    "rent_panel.csv",
+]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--dry-run", action="store_true",
                     help="run all data steps and print SQL without connecting")
     args = ap.parse_args()
+    require(*(CLEAN / f for f in DB_INPUTS), RAW / "AB_NYC_2019.csv")
 
     if args.dry_run:
         build(DryRun())

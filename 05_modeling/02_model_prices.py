@@ -6,13 +6,17 @@ with 5-fold cross-validation grouped by neighbourhood. The best structured
 model is refit with description TF-IDF. SHAP is computed for XGBoost.
 
 Usage:
-    python model_prices.py
+    python 05_modeling/02_model_prices.py
 """
 
 import os
+import sys
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", str(Path(__file__).parent / ".mplconfig"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, FIGURES, MPLCONFIG  # noqa: E402
+
+os.environ.setdefault("MPLCONFIGDIR", str(MPLCONFIG))
 
 import matplotlib
 
@@ -28,8 +32,8 @@ from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBRegressor
 
-DATA_PATH = Path(__file__).parent / "data" / "clean" / "listings_model.csv"
-FIG_DIR = Path(__file__).parent / "figures"
+DATA_PATH = CLEAN / "listings_model.csv"
+FIG_DIR = FIGURES
 
 STAYS = ("short_stay", "monthly")
 BOROUGH_ORDER = ["Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"]

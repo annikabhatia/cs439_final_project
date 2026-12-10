@@ -21,21 +21,24 @@ Models
 Event study: conc_pre (standardised) x each month, relative to Aug 2023;
 the pre-trend check is a joint Wald test that all pre-law coefficients are 0.
 
-Input:  data/clean/rent_panel.csv (run build_panel.py first)
+Step 5.1. Input: data/clean/rent_panel.csv (made by step 3.2)
 Writes: results/rent_regressions.csv, results/rent_regressions.txt,
-        results/event_study.csv,
-        figures/airbnb_concentration_maps.png, figures/event_study_rent.png
+        results/event_study.csv, figures/event_study_rent.png
+(The concentration maps are in 04_eda/01_concentration_maps.py.)
 
 Usage:
-    python rent_analysis.py
+    python 05_modeling/01_rent_analysis.py
 """
 
 import os
+import sys
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", str(Path(__file__).parent / ".mplconfig"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, FIGURES, MPLCONFIG, RESULTS, require  # noqa: E402
 
-import geopandas as gpd
+os.environ.setdefault("MPLCONFIGDIR", str(MPLCONFIG))
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -44,13 +47,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from linearmodels.panel import PanelOLS
-from matplotlib.patches import Patch
 from scipy import stats
 
-ROOT = Path(__file__).parent
-CLEAN = ROOT / "data" / "clean"
-RESULTS = ROOT / "results"
-FIG_DIR = ROOT / "figures"
+FIG_DIR = FIGURES
 
 START = pd.Timestamp("2022-01-01")          # panel limited to 2022 onward
 LAW_MONTH = pd.Timestamp("2023-09-30")      # first month after Local Law 18
@@ -65,10 +64,6 @@ ORANGE = "#f47230"    # categorical slot 2
 TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e5e5e5"
-NO_DATA = "#efefef"
-MAP_BINS = [0, 1, 2, 5, 10, 20, np.inf]
-MAP_LABELS = ["< 1", "1–2", "2–5", "5–10", "10–20", "20 +"]
-MAP_COLORS = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#1b64be", "#0e3d7e"]
 
 
 # ---------------------------------------------------------------- data
@@ -264,40 +259,6 @@ def write_report(reg: pd.DataFrame, studies: dict, p: pd.DataFrame) -> str:
 
 # ---------------------------------------------------------------- figures
 
-def plot_maps(path: Path) -> None:
-    zcta = gpd.read_file(CLEAN / "nyc_zcta.geojson").to_crs("EPSG:2263")
-    conc = pd.read_csv(CLEAN / "airbnb_concentration.csv", dtype={"zip": str})
-
-    fig, axes = plt.subplots(1, 2, figsize=(12, 6.4))
-    titles = {2019: "July 2019 (before Local Law 18)", 2026: "Sept 2026 (after Local Law 18)"}
-    for ax, year in zip(axes, (2019, 2026)):
-        g = zcta.merge(conc[conc["snapshot_year"] == year], on="zip", how="left")
-        v = g["entire_home_per_1k_units"]
-        g["bin"] = pd.cut(v, MAP_BINS, labels=False, right=False)
-        g[g["bin"].isna()].plot(ax=ax, color=NO_DATA, edgecolor="white", linewidth=0.3)
-        for i, color in enumerate(MAP_COLORS):
-            sub = g[g["bin"] == i]
-            if len(sub):
-                sub.plot(ax=ax, color=color, edgecolor="white", linewidth=0.3)
-        total = int(g["n_entire_home"].sum())
-        ax.set_title(titles[year], fontsize=12, color=TEXT, loc="left")
-        ax.text(0.0, -0.02, f"{total:,} entire-home listings", transform=ax.transAxes,
-                fontsize=9, color=TEXT_2, va="top")
-        ax.set_axis_off()
-
-    handles = [Patch(facecolor=c, label=l) for c, l in zip(MAP_COLORS, MAP_LABELS)]
-    handles.append(Patch(facecolor=NO_DATA, edgecolor="#cccccc",
-                         label="Few residents (< 1,000)"))
-    fig.legend(handles=handles, loc="lower center", ncol=7, frameon=False, fontsize=9,
-               title="Entire-home Airbnb listings per 1,000 housing units",
-               title_fontsize=10, labelcolor=TEXT)
-    fig.suptitle("Airbnb concentration by ZIP code, before and after Local Law 18",
-                 fontsize=14, color=TEXT, x=0.02, ha="left")
-    fig.tight_layout(rect=(0, 0.1, 1, 0.95))
-    fig.savefig(path, dpi=200, facecolor="white")
-    plt.close(fig)
-
-
 def plot_event_study(studies: dict, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(10, 5.4))
     series = [("log_rent", "Zillow rent", BLUE), ("log_rent_sa", "Seasonally adjusted", ORANGE)]
@@ -343,6 +304,7 @@ def plot_event_study(studies: dict, path: Path) -> None:
 # ---------------------------------------------------------------- main
 
 def main():
+    require(CLEAN / "rent_panel.csv")
     RESULTS.mkdir(exist_ok=True)
     FIG_DIR.mkdir(exist_ok=True)
 
@@ -358,7 +320,6 @@ def main():
     (RESULTS / "rent_regressions.txt").write_text(report, encoding="utf-8")
     print("\n" + report.split("Event study coefficients")[0])
 
-    plot_maps(FIG_DIR / "airbnb_concentration_maps.png")
     plot_event_study(studies, FIG_DIR / "event_study_rent.png")
     print(f"Written: {RESULTS}, {FIG_DIR}")
 

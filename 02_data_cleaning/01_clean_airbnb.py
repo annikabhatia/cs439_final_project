@@ -1,27 +1,29 @@
 """
-Data cleaning for the Inside Airbnb NYC files:
-    data/listings.csv, data/reviews.csv, data/neighbourhoods.geojson
+Step 2.1: data cleaning for the Inside Airbnb NYC files:
+    data/raw/listings.csv, data/raw/reviews.csv, data/raw/neighbourhoods.geojson
 
 Writes cleaned outputs to data/clean/:
     listings_clean.csv, reviews_clean.csv, neighbourhoods_clean.geojson
 
 Usage:
-    python clean_data.py
+    python 02_data_cleaning/01_clean_airbnb.py
 """
 
-import html
 import json
 import re
+import sys
 from pathlib import Path
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
-OUT_DIR = DATA_DIR / "clean"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW, clean_text, require  # noqa: E402
 
-LISTINGS_IN = DATA_DIR / "listings.csv"
-REVIEWS_IN = DATA_DIR / "reviews.csv"
-GEOJSON_IN = DATA_DIR / "neighbourhoods.geojson"
+OUT_DIR = CLEAN
+
+LISTINGS_IN = RAW / "listings.csv"
+REVIEWS_IN = RAW / "reviews.csv"
+GEOJSON_IN = RAW / "neighbourhoods.geojson"
 
 #the rough NYC bounding box, used to catch bad coordinates
 NYC_LAT = (40.45, 40.95)
@@ -47,19 +49,8 @@ DATE_COLS = [
 TEXT_COLS = ["name", "description", "host_name", "host_about", "host_location"]
 
 
-_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
-_TAG_RE = re.compile(r"<[^>]+>")
-_WS_RE = re.compile(r"\s+")
-
-
-def clean_text(s: pd.Series) -> pd.Series:
-    """Replace <br> with spaces, strip other HTML tags/entities, collapse whitespace."""
-    s = s.astype("string")
-    s = s.str.replace(_BR_RE, " ", regex=True)
-    s = s.str.replace(_TAG_RE, "", regex=True)
-    s = s.map(lambda x: html.unescape(x) if isinstance(x, str) else x)
-    s = s.str.replace(_WS_RE, " ", regex=True).str.strip()
-    return s.replace("", pd.NA)
+# clean_text (HTML/whitespace cleanup) lives in pipeline.py; it is shared with
+# 03_feature_engineering/03_prepare_listings.py
 
 
 def parse_bathrooms(text) -> float:
@@ -233,6 +224,7 @@ def clean_geojson() -> dict:
 
 
 def main():
+    require(LISTINGS_IN, REVIEWS_IN, GEOJSON_IN)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     geo = clean_geojson()

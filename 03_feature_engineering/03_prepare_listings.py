@@ -8,11 +8,12 @@ review-level VADER sentiment when a reviews file is available.
 Writes data/clean/listings_model.csv.
 
 Usage:
-    python prepare_listings.py
+    python 03_feature_engineering/03_prepare_listings.py
 """
 
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -20,11 +21,11 @@ import numpy as np
 import pandas as pd
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
-from clean_data import clean_text
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW, clean_text  # noqa: E402
 
-DATA_DIR = Path(__file__).parent / "data"
-LISTINGS_IN = DATA_DIR / "clean" / "listings_clean.csv"
-OUT_PATH = DATA_DIR / "clean" / "listings_model.csv"
+LISTINGS_IN = CLEAN / "listings_clean.csv"
+OUT_PATH = CLEAN / "listings_model.csv"
 
 REVIEW_SCORE_COLS = [
     "review_scores_rating",
@@ -58,9 +59,9 @@ def amenity_slug(name: str) -> str:
 
 def reviews_path() -> Path | None:
     for path in (
-        DATA_DIR / "clean" / "reviews_clean.csv",
-        DATA_DIR / "reviews.csv",
-        DATA_DIR / "reviews.csv.gz",
+        CLEAN / "reviews_clean.csv",
+        RAW / "reviews.csv",
+        RAW / "reviews.csv.gz",
     ):
         if path.exists():
             return path

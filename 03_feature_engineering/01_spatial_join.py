@@ -2,10 +2,10 @@
 Spatial join: assigns Airbnb listings to NYC ZIP codes (Census ZCTAs) and
 aggregates Airbnb activity per ZIP.
 
-Inputs (run clean_data.py and get_census.py first):
+Step 3.1. Inputs (made by steps 1.2 and 2.1):
     data/clean/nyc_zcta.geojson
     data/clean/listings_clean.csv   Inside Airbnb snapshot, Sept 2026
-    data/AB_NYC_2019.csv            Inside Airbnb snapshot, July 2019
+    data/raw/AB_NYC_2019.csv        Inside Airbnb snapshot, July 2019
     data/clean/reviews_clean.csv
 
 Writes to data/clean/:
@@ -19,17 +19,18 @@ Writes to data/clean/:
                                 Use as a rough activity proxy, not a census.
 
 Usage:
-    python spatial_join.py
+    python 03_feature_engineering/01_spatial_join.py
 """
 
+import sys
 from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
-CLEAN = DATA_DIR / "clean"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import CLEAN, RAW, require  # noqa: E402
 
 NYC_CRS = "EPSG:2263"      # NY State Plane (feet), for distances
 MAX_SNAP_FT = 650          # ~200 m: snap points just outside any ZCTA (shoreline)
@@ -83,7 +84,7 @@ def load_2026() -> pd.DataFrame:
 
 
 def load_2019() -> pd.DataFrame:
-    l = pd.read_csv(DATA_DIR / "AB_NYC_2019.csv")
+    l = pd.read_csv(RAW / "AB_NYC_2019.csv")
     l = l.drop_duplicates("id")
     l.loc[l["price"] <= 0, "price"] = np.nan
     # Active = reviewed within the 12 months before the scrape (last review
@@ -178,6 +179,8 @@ def reviews_by_year(mapping: pd.DataFrame, zcta: gpd.GeoDataFrame) -> pd.DataFra
 # ---------------------------------------------------------------- main
 
 def main():
+    require(CLEAN / "nyc_zcta.geojson", CLEAN / "listings_clean.csv",
+            RAW / "AB_NYC_2019.csv", CLEAN / "reviews_clean.csv")
     zcta = gpd.read_file(CLEAN / "nyc_zcta.geojson")
 
     snap, mapping = snapshots(zcta)
