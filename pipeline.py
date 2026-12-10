@@ -39,6 +39,7 @@ STEPS = [
     "03_feature_engineering/02_build_panel.py",
     "03_feature_engineering/03_prepare_listings.py",
     "04_eda/01_concentration_maps.py",
+    "04_eda/02_borough_rent_trends.py",
     "05_modeling/01_rent_analysis.py",
     "05_modeling/02_model_prices.py",
     "06_database/01_build_database.py",
