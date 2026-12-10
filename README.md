@@ -41,6 +41,7 @@ folders and the files inside them are numbered in the order they run:
     01_spatial_join.py
     02_build_panel.py
     03_prepare_listings.py
+    04_prelaw_review_activity.py
 04_eda/                    exploratory figures
     01_concentration_maps.py
     02_borough_rent_trends.py
@@ -112,7 +113,7 @@ python run_pipeline.py --from 6     # start at step 6 (earlier outputs must alre
 python run_pipeline.py --to 10      # stop after step 10
 ```
 
-Step 15 (the database) is skipped unless `PGPASSWORD` is set (see section 6).
+Step 16 (the database) is skipped unless `PGPASSWORD` is set (see section 6).
 
 **Option B: one script at a time, in this order**
 
@@ -125,16 +126,17 @@ python 02_data_cleaning/03_clean_zori.py               # 5   (optional)
 python 03_feature_engineering/01_spatial_join.py       # 6
 python 03_feature_engineering/02_build_panel.py        # 7
 python 03_feature_engineering/03_prepare_listings.py   # 8
-python 04_eda/01_concentration_maps.py                 # 9
-python 04_eda/02_borough_rent_trends.py                # 10
-python 04_eda/03_concentration_vs_rent_change.py       # 11
-python 04_eda/04_summary_stats.py                      # 12
-python 05_modeling/01_rent_analysis.py                 # 13
-python 05_modeling/02_model_prices.py                  # 14
-python 06_database/01_build_database.py                # 15  (PostgreSQL + PGPASSWORD)
+python 03_feature_engineering/04_prelaw_review_activity.py  # 9
+python 04_eda/01_concentration_maps.py                 # 10
+python 04_eda/02_borough_rent_trends.py                # 11
+python 04_eda/03_concentration_vs_rent_change.py       # 12
+python 04_eda/04_summary_stats.py                      # 13
+python 05_modeling/01_rent_analysis.py                 # 14
+python 05_modeling/02_model_prices.py                  # 15
+python 06_database/01_build_database.py                # 16  (PostgreSQL + PGPASSWORD)
 ```
 
-The pricing half (steps 8 and 14) depends only on step 3, so it can run any time after it.
+The pricing half (steps 8 and 15) depends only on step 3, so it can run any time after it.
 
 ### What each step does and produces
 
@@ -150,24 +152,25 @@ Outputs go to `data/clean/` unless another folder is shown.
 | 6 | `03_feature_engineering/01_spatial_join.py` | Assigns every Airbnb listing (2019 and 2026 snapshots) to a ZIP code and counts listings per ZIP. | `airbnb_listing_zip.csv`, `airbnb_zip_snapshots.csv`, `airbnb_zip_reviews_year.csv` |
 | 7 | `03_feature_engineering/02_build_panel.py` | Computes Airbnb concentration (entire-home listings per 1,000 housing units). Builds the ZIP × month analysis panel with Census controls. | `airbnb_concentration.csv`, `rent_panel.csv` |
 | 8 | `03_feature_engineering/03_prepare_listings.py` | Builds the listing table for price prediction: stay type, amenity flags, review sentiment (VADER). | `listings_model.csv` |
-| 9 | `04_eda/01_concentration_maps.py` | Maps Airbnb concentration by ZIP before and after Local Law 18. | `figures/airbnb_concentration_maps.png` |
-| 10 | `04_eda/02_borough_rent_trends.py` | Rent trends by borough: median ZIP rent since 2019, and % change since Aug 2023 (the month before Local Law 18). Each line uses a fixed set of ZIPs so new Zillow ZIPs don't cause jumps. | `figures/borough_rent_trends.png`, `results/borough_rent_trends.csv` |
-| 11 | `04_eda/03_concentration_vs_rent_change.py` | Scatter of each ZIP's 2019 Airbnb concentration against its rent change since Aug 2023, with an OLS line and 95% confidence band. A raw association with no controls. | `figures/concentration_vs_rent_change.png`, `results/concentration_vs_rent_change.csv` |
-| 12 | `04_eda/04_summary_stats.py` | Summary-statistics table by borough (mean and SD across ZIPs): rent, rent change since Aug 2023, Airbnb concentration in 2019 and 2026, and the Census controls. | `results/summary_stats_by_borough.md` (paste into the report), `results/summary_stats_by_borough.csv` |
-| 13 | `05_modeling/01_rent_analysis.py` | Runs the rent models (see section 5) and draws the event-study figure. | `results/rent_regressions.txt` (readable), `results/rent_regressions.csv`, `results/event_study.csv`, `figures/event_study_rent.png` |
-| 14 | `05_modeling/02_model_prices.py` | Price models (baseline, ridge, random forest, XGBoost) with grouped cross-validation, plus SHAP explanations. | `figures/price_metrics.csv`, `figures/pred_vs_actual.png`, `figures/shap_summary*.png`, `figures/price_by_borough_room.png`, `figures/nlp_comparison.png` |
-| 15 | `06_database/01_build_database.py` | Loads everything into PostgreSQL: 10 tables with primary keys, foreign keys and indexes. | PostgreSQL database `cs439` |
+| 9 | `03_feature_engineering/04_prelaw_review_activity.py` | A pre-law Airbnb measure closer to the law than 2019: entire-home reviews per 1,000 housing units, Sept 2022–Aug 2023. Also checks the method against the full 2019 snapshot. Robustness only; see the caveat in section 5. | `airbnb_zip_prelaw_reviews.csv`, `results/review_measure_validation.csv` |
+| 10 | `04_eda/01_concentration_maps.py` | Maps Airbnb concentration by ZIP before and after Local Law 18. | `figures/airbnb_concentration_maps.png` |
+| 11 | `04_eda/02_borough_rent_trends.py` | Rent trends by borough: median ZIP rent since 2019, and % change since Aug 2023 (the month before Local Law 18). Each line uses a fixed set of ZIPs so new Zillow ZIPs don't cause jumps. | `figures/borough_rent_trends.png`, `results/borough_rent_trends.csv` |
+| 12 | `04_eda/03_concentration_vs_rent_change.py` | Scatter of each ZIP's 2019 Airbnb concentration against its rent change since Aug 2023, with an OLS line and 95% confidence band. A raw association with no controls. | `figures/concentration_vs_rent_change.png`, `results/concentration_vs_rent_change.csv` |
+| 13 | `04_eda/04_summary_stats.py` | Summary-statistics table by borough (mean and SD across ZIPs): rent, rent change since Aug 2023, Airbnb concentration in 2019 and 2026, and the Census controls. | `results/summary_stats_by_borough.md` (paste into the report), `results/summary_stats_by_borough.csv` |
+| 14 | `05_modeling/01_rent_analysis.py` | Runs the rent models (see section 5) and draws the event-study figures. | `results/rent_regressions.txt` (readable), `results/rent_regressions.csv`, `results/event_study.csv`, `figures/event_study_rent.png`, `figures/event_study_baselines.png` |
+| 15 | `05_modeling/02_model_prices.py` | Price models (baseline, ridge, random forest, XGBoost) with grouped cross-validation, plus SHAP explanations. | `figures/price_metrics.csv`, `figures/pred_vs_actual.png`, `figures/shap_summary*.png`, `figures/price_by_borough_room.png`, `figures/nlp_comparison.png` |
+| 16 | `06_database/01_build_database.py` | Loads everything into PostgreSQL: 10 tables with primary keys, foreign keys and indexes. | PostgreSQL database `cs439` |
 
 ### Shortcut: skip the slow or credentialed steps
 
 These cleaned files are committed to the repo, so you can start partway through:
 
-- `listings_clean.csv`, `neighbourhoods_clean.geojson`, `listings_model.csv`: run step 14 directly.
-- `zillow_rent_*.csv`, `census_acs_zcta.csv`, `nyc_zcta.geojson`, `airbnb_*.csv`, `rent_panel.csv`: run steps 9–13 (`python run_pipeline.py --from 9 --to 13`) with no raw data and no Census key.
+- `listings_clean.csv`, `neighbourhoods_clean.geojson`, `listings_model.csv`: run step 15 directly.
+- `zillow_rent_*.csv`, `census_acs_zcta.csv`, `nyc_zcta.geojson`, `airbnb_*.csv`, `rent_panel.csv`, `airbnb_zip_prelaw_reviews.csv`: run steps 10–14 (`python run_pipeline.py --from 10 --to 14`) with no raw data and no Census key.
 
-`reviews_clean.csv` (about 300 MB) is too large for GitHub; regenerate it with step 3. The database (step 15) needs it.
+`reviews_clean.csv` (about 300 MB) is too large for GitHub; regenerate it with step 3. Steps 9 and 16 need it.
 
-## 5. The rent analysis (step 13)
+## 5. The rent analysis (step 14)
 
 Sample: Zillow ZIP × month panel, **January 2022 onward**, ZIPs observed both before and
 after the law (113 ZIPs). Outcome: log rent. Every model has **ZIP and month fixed
@@ -180,6 +183,7 @@ effects**, and standard errors are **clustered by ZIP**.
 | (4)–(5), (7)–(8) Robustness | Top third vs. the rest; ZIPs with complete data; seasonally adjusted rent; concentration-specific trend |
 | (6) Placebo | Same as (3) with a fake law date (Sept 2022), using pre-law data only. Should find nothing. |
 | Event study | Month-by-month version of (3). The **pre-trend check** tests whether all pre-law months are jointly zero. |
+| (9)–(10) 2022–23 baseline | (3) and (6) with Airbnb measured as Sept 2022–Aug 2023 reviews (step 9), not the 2019 snapshot, plus its own event study |
 
 **Result in one line:** after Local Law 18, high-Airbnb ZIPs saw about 1.5% lower rent
 than other ZIPs per standard deviation of pre-law concentration. This holds
@@ -187,7 +191,16 @@ across specifications. **However, the pre-trend check and the placebo both fail*
 high-Airbnb ZIPs were already falling behind from mid-2022. Read this as an association,
 not the causal effect of the law. Full numbers: `results/rent_regressions.txt`.
 
-## 6. The database (step 15)
+**2022–23 baseline (robustness).** The 2019 snapshot is four years before the law and
+before COVID. Using Airbnb reviews from the 12 months before the law instead, the DiD
+keeps its sign and stays significant but is about half as large (−0.78% per SD, vs.
+−1.64%). The pre-trend is much weaker (F = 3.2 vs. 12.2) but still fails, and so does
+the placebo (−0.36% vs. −1.04%). **Caveat:** the reviews come from the 2026 scrape, so
+listings the law removed are missing. Checked against the full 2019 snapshot, this
+method captures only about 12% of review activity but still ranks ZIPs reasonably well
+(rank correlation 0.83). See `results/review_measure_validation.csv`.
+
+## 6. The database (step 16)
 
 Plain PostgreSQL. Spatial joins are done in Python (step 6); the database stores the
 results. ZIP and neighbourhood outlines are stored as GeoJSON in `JSONB` columns.
