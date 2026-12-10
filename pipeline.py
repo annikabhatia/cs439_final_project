@@ -38,7 +38,11 @@ STEPS = [
     "03_feature_engineering/01_spatial_join.py",
     "03_feature_engineering/02_build_panel.py",
     "03_feature_engineering/03_prepare_listings.py",
+    "03_feature_engineering/04_prelaw_review_activity.py",
     "04_eda/01_concentration_maps.py",
+    "04_eda/02_borough_rent_trends.py",
+    "04_eda/03_concentration_vs_rent_change.py",
+    "04_eda/04_summary_stats.py",
     "05_modeling/01_rent_analysis.py",
     "05_modeling/02_model_prices.py",
     "06_database/01_build_database.py",
@@ -72,6 +76,7 @@ PRODUCED_BY = {
     "airbnb_concentration.csv": STEPS[6],
     "rent_panel.csv": STEPS[6],
     "listings_model.csv": STEPS[7],
+    "airbnb_zip_prelaw_reviews.csv": STEPS[8],
 }
 
 

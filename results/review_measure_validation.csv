@@ -1,0 +1,7 @@
+comparison,x,y,n_zips,pearson,spearman,share
+"Survivor-only vs true review rate, 2019 (does the method work?)",survivor_reviews_2019,true_reviews_2019,180,0.6401995005748546,0.8279589058713347,
+Survivor-only 2019 reviews vs 2019 concentration,survivor_reviews_2019,conc_2019,180,0.6336771973032983,0.7904814971865998,
+True 2019 reviews vs 2019 concentration (benchmark),true_reviews_2019,conc_2019,180,0.9237693634837315,0.935769603825651,
+Pre-law measure vs 2019 concentration,survivor_reviews_prelaw,conc_2019,180,0.5013275486043165,0.6817931616818179,
+Pre-law measure vs 2026 concentration,survivor_reviews_prelaw,conc_2026,180,0.5833360544076744,0.7444885833162055,
+Share of true 2019 review activity captured by survivors,survivor_reviews_2019,true_reviews_2019,180,,,0.12382245587160838

@@ -16,6 +16,7 @@ data/clean/*
 !data/clean/airbnb_listing_zip.csv
 !data/clean/airbnb_concentration.csv
 !data/clean/rent_panel.csv
+!data/clean/airbnb_zip_prelaw_reviews.csv
 # reviews_clean.csv (~314 MB) exceeds GitHub's 100 MB limit; regenerate with 02_data_cleaning/01_clean_airbnb.py
 
 __pycache__/

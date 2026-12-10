@@ -18,12 +18,22 @@ Models
     (4) DiD, binary    high concentration (top third) x post
     (5) DiD, balanced  (3) on ZIPs observed every month
     (6) Placebo        (3) with a fake law date of Sept 2022, pre-law data only
-Event study: conc_pre (standardised) x each month, relative to Aug 2023;
-the pre-trend check is a joint Wald test that all pre-law coefficients are 0.
+    (7) DiD            (3) on seasonally adjusted log rent
+    (8) DiD            (3) plus a concentration-specific linear trend
+Robustness: 2022-23 baseline (the 2019 snapshot is four years before the law)
+    conc_rev : entire-home reviews per 1,000 housing units, Sept 2022 - Aug 2023,
+               standardised (step 3.4). Survivor-biased: see that script.
+    (9)  DiD           log_rent ~ conc_rev x post + controls + FE
+    (10) Placebo       (9) with the fake Sept 2022 law date
+Event study: standardised pre-law concentration x each month, relative to Aug
+2023, for conc_pre and for conc_rev; the pre-trend check is a joint Wald test
+that all pre-law coefficients are 0.
 
-Step 5.1. Input: data/clean/rent_panel.csv (made by step 3.2)
+Step 5.1. Inputs: data/clean/rent_panel.csv (step 3.2),
+                  data/clean/airbnb_zip_prelaw_reviews.csv (step 3.4)
 Writes: results/rent_regressions.csv, results/rent_regressions.txt,
-        results/event_study.csv, figures/event_study_rent.png
+        results/event_study.csv, figures/event_study_rent.png,
+        figures/event_study_baselines.png
 (The concentration maps are in 04_eda/01_concentration_maps.py.)
 
 Usage:
@@ -61,6 +71,7 @@ CONTROLS = ["log_median_income", "pct_bachelors_plus", "pct_renter", "log_popula
 # Chart styling (sequential blue ramp, text inks)
 BLUE = "#257de0"      # categorical slot 1
 ORANGE = "#f47230"    # categorical slot 2
+AQUA = "#00b894"      # categorical slot 3
 TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e5e5e5"
@@ -79,12 +90,17 @@ def load_sample() -> pd.DataFrame:
     dropped = p["zip"].nunique() - len(keep)
     p = p[p["zip"].isin(keep)].copy()
 
+    rev = pd.read_csv(CLEAN / "airbnb_zip_prelaw_reviews.csv", dtype={"zip": str})
+    p["conc_rev"] = p["zip"].map(rev.set_index("zip")["reviews_per_1k_units"])
+
     n_months = p["date"].nunique()
     p["balanced"] = p.groupby("zip")["date"].transform("size") == n_months
 
     zips = p.groupby("zip")["conc_pre"].first()
     p["conc_pre_sd"] = (p["conc_pre"] - zips.mean()) / zips.std()
     p["high_pre"] = (p["conc_pre"] >= zips.quantile(2 / 3)).astype(int)
+    zr = p.groupby("zip")["conc_rev"].first()
+    p["conc_rev_sd"] = (p["conc_rev"] - zr.mean()) / zr.std()
 
     print(f"[sample] {len(p):,} ZIP-months, {p['zip'].nunique()} ZIPs "
           f"({p.loc[p['balanced'], 'zip'].nunique()} balanced), "
@@ -92,6 +108,9 @@ def load_sample() -> pd.DataFrame:
           f"dropped {dropped} ZIPs not observed both before and after the law")
     print(f"[sample] conc_pre: mean {zips.mean():.1f}, SD {zips.std():.1f}, "
           f"top-third cutoff {zips.quantile(2 / 3):.1f} entire homes per 1,000 units")
+    print(f"[sample] conc_rev (Sept 2022 - Aug 2023 reviews): {zr.notna().sum()} ZIPs, "
+          f"mean {zr.mean():.1f}, SD {zr.std():.1f} reviews per 1,000 units; "
+          f"correlation with conc_pre {zips.corr(zr):.2f}")
     return p
 
 
@@ -123,11 +142,13 @@ def run_models(p: pd.DataFrame) -> pd.DataFrame:
     p = p.assign(conc_x_post=p["conc_pre"] * p["post"],
                  high_x_post=p["high_pre"] * p["post"],
                  # concentration-specific linear time trend (robustness)
-                 conc_x_trend=p["conc_pre"] * months / 12)
+                 conc_x_trend=p["conc_pre"] * months / 12,
+                 rev_x_post=p["conc_rev_sd"] * p["post"])
 
     pre = p[p["date"] < LAW_MONTH].copy()
     pre["placebo_post"] = (pre["date"] >= PLACEBO_MONTH).astype(int)
     pre["conc_x_placebo"] = pre["conc_pre"] * pre["placebo_post"]
+    pre["rev_x_placebo"] = pre["conc_rev_sd"] * pre["placebo_post"]
 
     did = ["conc_x_post", *CONTROLS]
     specs = [
@@ -139,20 +160,24 @@ def run_models(p: pd.DataFrame) -> pd.DataFrame:
         ("(6) Placebo, Sept 2022", pre, ["conc_x_placebo", *CONTROLS], "log_rent"),
         ("(7) DiD, seasonally adj.", p, did, "log_rent_sa"),
         ("(8) DiD + conc. trend", p, ["conc_x_post", "conc_x_trend", *CONTROLS], "log_rent"),
+        ("(9) DiD, 2022-23 reviews", p, ["rev_x_post", *CONTROLS], "log_rent"),
+        ("(10) Placebo, 2022-23 rev.", pre, ["rev_x_placebo", *CONTROLS], "log_rent"),
     ]
-    key = ["conc", "conc_x_post", "high_x_post", "conc_x_placebo", "conc_x_trend"]
+    key = ["conc", "conc_x_post", "high_x_post", "conc_x_placebo", "conc_x_trend",
+           "rev_x_post", "rev_x_placebo"]
     out = pd.concat([tidy(fit(df, terms, y), name, key) for name, df, terms, y in specs],
                     ignore_index=True)
     return out
 
 
-def event_study(p: pd.DataFrame, outcome: str = "log_rent") -> tuple[pd.DataFrame, dict]:
+def event_study(p: pd.DataFrame, outcome: str = "log_rent",
+                treat: str = "conc_pre_sd") -> tuple[pd.DataFrame, dict]:
     p = p.copy()
     months = sorted(m for m in p["months_from_law"].unique() if m != REF_MONTH)
     names = {}
     for m in months:
         name = f"ev_m{-m}" if m < 0 else f"ev_p{m}"
-        p[name] = p["conc_pre_sd"] * (p["months_from_law"] == m)
+        p[name] = p[treat] * (p["months_from_law"] == m)
         names[name] = m
     res = fit(p, [*names, *CONTROLS], outcome)
 
@@ -168,6 +193,7 @@ def event_study(p: pd.DataFrame, outcome: str = "log_rent") -> tuple[pd.DataFram
                          "ci_low": 0.0, "ci_high": 0.0}])
     es = pd.concat([es, ref]).sort_values("months_from_law").reset_index(drop=True)
     es.insert(0, "outcome", outcome)
+    es.insert(1, "treatment", treat)
     es["date"] = es["months_from_law"].map(lambda m: LAW_MONTH + pd.offsets.MonthEnd(m))
 
     # Pre-trend check: joint Wald test that every pre-law coefficient is 0,
@@ -198,6 +224,38 @@ def fmt_p(p):
 
 def stars(p):
     return "***" if p < 0.01 else "**" if p < 0.05 else "*" if p < 0.1 else ""
+
+
+def baseline_section(reg: pd.DataFrame, studies: dict, p: pd.DataFrame) -> list[str]:
+    """Report lines for the 2022-23 review-based baseline (robustness)."""
+    sd = p.groupby("zip")["conc_pre"].first().std()
+    zips = p.groupby("zip")[["conc_pre", "conc_rev"]].first()
+
+    def row(model, term, scale):
+        r = reg[(reg["model"] == model) & (reg["term"] == term)].iloc[0]
+        return (f"{r['coef'] * scale * 100:+.2f}% (95% CI {r['ci_low'] * scale * 100:+.2f}% "
+                f"to {r['ci_high'] * scale * 100:+.2f}%), {fmt_p(r['p_value'])}")
+
+    _, t19 = studies["log_rent"]
+    _, t23 = studies["log_rent, 2022-23 rev."]
+    return [
+        "Robustness: 2022-23 baseline instead of the 2019 snapshot",
+        "  conc_rev = entire-home reviews per 1,000 housing units, Sept 2022 - Aug 2023.",
+        f"  Correlation with the 2019 measure across ZIPs: "
+        f"{zips['conc_pre'].corr(zips['conc_rev']):.2f} (rank "
+        f"{zips['conc_pre'].corr(zips['conc_rev'], method='spearman'):.2f}).",
+        "  Per 1 SD of each pre-law measure, rent change after Local Law 18:",
+        f"    2019 listings     (3) DiD:     {row('(3) DiD', 'conc_x_post', sd)}",
+        f"    2022-23 reviews   (9) DiD:     {row('(9) DiD, 2022-23 reviews', 'rev_x_post', 1)}",
+        f"    2019 listings     (6) placebo: {row('(6) Placebo, Sept 2022', 'conc_x_placebo', sd)}",
+        f"    2022-23 reviews  (10) placebo: {row('(10) Placebo, 2022-23 rev.', 'rev_x_placebo', 1)}",
+        f"  Pre-trend F test: 2019 measure F = {t19['f_stat']:.2f} ({fmt_p(t19['p_f'])}); "
+        f"2022-23 measure F = {t23['f_stat']:.2f} ({fmt_p(t23['p_f'])}).",
+        "  CAVEAT: reviews come from the 2026 scrape, so listings removed by the law are",
+        "  missing. The measure undercounts pre-law activity most where the law bit",
+        "  hardest. In 2019, survivor-only reviews ranked ZIPs with rank correlation",
+        "  ~0.8 against the full snapshot (results/review_measure_validation.csv).",
+    ]
 
 
 def write_report(reg: pd.DataFrame, studies: dict, p: pd.DataFrame) -> str:
@@ -231,11 +289,13 @@ def write_report(reg: pd.DataFrame, studies: dict, p: pd.DataFrame) -> str:
         f"  (7) seasonally adjusted:    {per_sd('(7) DiD, seasonally adj.')}",
         f"  (8) with concentration trend: {per_sd('(8) DiD + conc. trend')}",
         "",
+        *baseline_section(reg, studies, p),
+        "",
         "Pre-trend check (event study, all pre-law months jointly = 0):",
     ]
     for outcome, (_, test) in studies.items():
         lines.append(
-            f"  {outcome:<12} {test['n_pre_coefficients']} coefficients, "
+            f"  {outcome:<24} {test['n_pre_coefficients']} coefficients, "
             f"Wald chi2 = {test['wald_chi2']:.2f} (p = {test['p_chi2']:.3f}); "
             f"F = {test['f_stat']:.2f} (p = {test['p_f']:.3f})")
     lines += [
@@ -301,10 +361,53 @@ def plot_event_study(studies: dict, path: Path) -> None:
     plt.close(fig)
 
 
+def plot_baselines(studies: dict, path: Path) -> None:
+    """Event study with the 2019 baseline vs the 2022-23 review baseline."""
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    series = [("log_rent", "2019 listings", BLUE),
+              ("log_rent, 2022-23 rev.", "2022-23 reviews", AQUA)]
+    for key, label, color in series:
+        es, test = studies[key]
+        x = es["date"]
+        ax.fill_between(x, es["ci_low"] * 100, es["ci_high"] * 100, color=color,
+                        alpha=0.15, linewidth=0)
+        ax.plot(x, es["coef"] * 100, color=color, linewidth=2, marker="o", markersize=3.5,
+                label=f"{label} (pre-trend test {fmt_p(test['p_f'])})")
+        ax.annotate(label, (x.iloc[-1], es["coef"].iloc[-1] * 100), xytext=(6, 0),
+                    textcoords="offset points", va="center", fontsize=9, color=TEXT)
+    ax.axhline(0, color=TEXT_2, linewidth=1)
+    law = pd.Timestamp("2023-09-05")
+    ax.axvline(law, color=TEXT_2, linewidth=1, linestyle="--")
+    ax.text(law, ax.get_ylim()[1], "  Local Law 18 enforced (Sept 2023)",
+            color=TEXT_2, fontsize=9, va="top")
+    ax.set_ylabel("Effect on rent per 1 SD of the\npre-law Airbnb measure (%)",
+                  color=TEXT, fontsize=10)
+    ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 7)))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
+    ax.grid(axis="y", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color("#cccccc")
+    ax.tick_params(colors=TEXT_2, labelsize=9)
+    ax.legend(frameon=False, fontsize=9, loc="upper right", bbox_to_anchor=(1.0, 0.92),
+              labelcolor=TEXT)
+    ax.set_title("Event study with two pre-law Airbnb baselines",
+                 fontsize=13, color=TEXT, loc="left")
+    ax.text(0, -0.13, "Reference month: Aug 2023. ZIP and month FE, ACS controls, 95% CI "
+            "clustered by ZIP. 2022-23 reviews cover only listings\nstill on Airbnb in "
+            "2026, so they undercount activity the law removed.",
+            transform=ax.transAxes, fontsize=8.5, color=TEXT_2)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, facecolor="white")
+    plt.close(fig)
+
+
 # ---------------------------------------------------------------- main
 
 def main():
-    require(CLEAN / "rent_panel.csv")
+    require(CLEAN / "rent_panel.csv", CLEAN / "airbnb_zip_prelaw_reviews.csv")
     RESULTS.mkdir(exist_ok=True)
     FIG_DIR.mkdir(exist_ok=True)
 
@@ -313,6 +416,7 @@ def main():
     reg.to_csv(RESULTS / "rent_regressions.csv", index=False)
 
     studies = {y: event_study(p, y) for y in ("log_rent", "log_rent_sa")}
+    studies["log_rent, 2022-23 rev."] = event_study(p, "log_rent", "conc_rev_sd")
     pd.concat([es for es, _ in studies.values()]).to_csv(
         RESULTS / "event_study.csv", index=False)
 
@@ -321,6 +425,7 @@ def main():
     print("\n" + report.split("Event study coefficients")[0])
 
     plot_event_study(studies, FIG_DIR / "event_study_rent.png")
+    plot_baselines(studies, FIG_DIR / "event_study_baselines.png")
     print(f"Written: {RESULTS}, {FIG_DIR}")
 
 

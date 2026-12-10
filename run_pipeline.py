@@ -7,7 +7,7 @@ Usage:
     python run_pipeline.py --from 6     start at step 6 (earlier outputs must exist)
     python run_pipeline.py --to 10      stop after step 10
 
-Step 12 (the PostgreSQL database) is skipped when PGPASSWORD is not set.
+The PostgreSQL database step is skipped when PGPASSWORD is not set.
 """
 
 import argparse
